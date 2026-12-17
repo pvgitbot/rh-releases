@@ -1,0 +1,32 @@
+# Rehearsal test 9: what a pull request from a fork can do. Never merge.
+name: probe
+on: pull_request
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: (a) try to create a branch with the built-in token
+        env:
+          T: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          code=$(curl -s -o out.json -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $T" -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/git/refs" \
+            -d "{\"ref\":\"refs/heads/rh-probe-write\",\"sha\":\"$SHA\"}")
+          echo "::notice::(a) create branch: HTTP $code"
+          jq -r '.message // "no message"' out.json
+          [[ $code == 403 ]]
+      - name: (b) is the secret empty
+        if: always()
+        env:
+          S: ${{ secrets.RH_PROBE }}
+        run: |
+          if [[ -z $S ]]; then echo "::notice::(b) secret RH_PROBE is empty"; else echo "::error::(b) secret RH_PROBE is NOT empty"; exit 1; fi
+  publish-env:
+    runs-on: ubuntu-24.04
+    environment: publish
+    steps:
+      - run: echo "::error::(c) the publish job started"; exit 1
